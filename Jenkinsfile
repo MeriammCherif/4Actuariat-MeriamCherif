@@ -70,4 +70,8 @@ pipeline {
             }
         }
     }
+    post {
+        success { mail to: 'mariamcherif017@gmail.com', subject: "Build ${env.BUILD_NUMBER} reussi", body: "${env.BUILD_URL}" }
+        failure { mail to: 'mariamcherif017@gmail.com', subject: "Build ${env.BUILD_NUMBER} echoue", body: "${env.BUILD_URL}" }
+    }
 }
