@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: spring-config, namespace: devops }
+data:
+  SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-service:3306/springdb?allowPublicKeyRetrieval=true&useSSL=false"
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: spring-secret, namespace: devops }
+type: Opaque
+data:
+  SPRING_DATASOURCE_USERNAME: c3ByaW5n        # spring
+  SPRING_DATASOURCE_PASSWORD: c3ByaW5nMTIz    # spring123
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: backend, namespace: devops }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+    spec:
+      containers:
+        - name: backend
+          image: __BACKEND_IMAGE__
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: spring-config }
+            - secretRef: { name: spring-secret }
+          resources:
+            requests: { memory: 256Mi, cpu: 100m }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata: { name: backend-service, namespace: devops }
+spec:
+  type: NodePort
+  selector: { app: backend }
+  ports: [{ port: 8080, targetPort: 8080, nodePort: 30081 }]
+---
+# Service "headless" : Prometheus voit chaque Pod backend
+apiVersion: v1
+kind: Service
+metadata: { name: backend-headless, namespace: devops }
+spec:
+  clusterIP: None
+  selector: { app: backend }
+  ports: [{ port: 8080 }]

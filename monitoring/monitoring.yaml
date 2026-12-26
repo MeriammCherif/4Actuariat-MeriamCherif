@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: monitoring }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: prometheus-config, namespace: monitoring }
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+    rule_files: [/etc/prometheus/alert.rules.yml]
+    alerting:
+      alertmanagers:
+        - static_configs: [{ targets: ['alertmanager:9093'] }]
+    scrape_configs:
+      - job_name: spring-boot
+        metrics_path: /actuator/prometheus
+        dns_sd_configs:
+          - names: [backend-headless.devops.svc.cluster.local]
+            type: A
+            port: 8080
+      - job_name: jenkins
+        metrics_path: /prometheus/
+        static_configs: [{ targets: ['192.168.49.1:8080'] }]
+      - job_name: vm
+        static_configs: [{ targets: ['192.168.49.1:9100'] }]
+  alert.rules.yml: |
+    groups:
+      - name: projet
+        rules:
+          - alert: CpuVmEleve
+            expr: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100 > 80
+            for: 2m
+          - alert: JenkinsSansExecuteur
+            expr: jenkins_executor_free_value == 0
+            for: 5m
+          - alert: ErreursHttp5xx
+            expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0.1
+            for: 1m
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus, namespace: monitoring }
+spec:
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata: { labels: { app: prometheus } }
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 9090 }]
+          volumeMounts: [{ name: config, mountPath: /etc/prometheus }]
+      volumes: [{ name: config, configMap: { name: prometheus-config } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus, namespace: monitoring }
+spec:
+  type: NodePort
+  selector: { app: prometheus }
+  ports: [{ port: 9090, nodePort: 30090 }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: alertmanager-config, namespace: monitoring }
+data:
+  alertmanager.yml: |
+    route:
+      receiver: webhook
+    receivers:
+      - name: webhook
+        webhook_configs:
+          # Remplacer par votre URL personnelle obtenue sur https://webhook.site
+          - url: http://example.invalid/remplacer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: alertmanager, namespace: monitoring }
+spec:
+  selector: { matchLabels: { app: alertmanager } }
+  template:
+    metadata: { labels: { app: alertmanager } }
+    spec:
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:latest
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 9093 }]
+          volumeMounts: [{ name: config, mountPath: /etc/alertmanager }]
+      volumes: [{ name: config, configMap: { name: alertmanager-config } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alertmanager, namespace: monitoring }
+spec:
+  type: NodePort
+  selector: { app: alertmanager }
+  ports: [{ port: 9093, nodePort: 30093 }]
