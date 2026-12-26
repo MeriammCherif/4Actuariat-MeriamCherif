@@ -17,7 +17,7 @@ data:
       - job_name: spring-boot
         metrics_path: /actuator/prometheus
         dns_sd_configs:
-          - names: [backend-headless.devops.svc.cluster.local]
+          - names: [backend-headless.devops.svc.cluster.local.]
             type: A
             port: 8080
       - job_name: jenkins
