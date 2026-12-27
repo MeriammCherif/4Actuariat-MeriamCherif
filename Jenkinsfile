@@ -45,6 +45,13 @@ pipeline {
                 archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
             }
         }
+        stage('Tests Angular') {
+            steps {
+                sh 'docker build --target build -t front-test frontend'
+                sh 'docker run --rm front-test npx ng test --watch=false'
+            }
+        }
+
         stage('Docker Build') {
             steps {
                 sh 'docker build -t $BACKEND_IMAGE backend'
