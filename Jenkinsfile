@@ -4,7 +4,7 @@ pipeline {
         jdk 'JAVA_HOME'
         maven 'M2_HOME'
     }
-    triggers { pollSCM('H/2 * * * *') }
+    triggers { githubPush(); pollSCM('H/2 * * * *') }
     options {
         disableConcurrentBuilds()
         timestamps()
