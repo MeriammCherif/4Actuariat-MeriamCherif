@@ -58,6 +58,14 @@ pipeline {
                 sh 'docker build -t $FRONTEND_IMAGE frontend'
             }
         }
+        stage('Trivy') {
+            steps {
+                sh 'docker save $BACKEND_IMAGE -o backend.tar'
+                sh 'docker run --rm -v "$WORKSPACE":/scan -v trivy_cache:/root/.cache/trivy aquasec/trivy:0.69.3 image --timeout 30m --no-progress --skip-version-check --skip-db-update --skip-java-db-update --scanners vuln --severity HIGH,CRITICAL --input /scan/backend.tar'
+                sh 'rm -f backend.tar'
+            }
+        }
+
         stage('Docker Push') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'U', passwordVariable: 'P')]) {
