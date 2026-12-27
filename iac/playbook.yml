@@ -1,0 +1,8 @@
+- hosts: localhost
+  connection: local
+  become: true
+  tasks:
+    - name: Installer les outils
+      apt: { name: [git, maven], state: present }
+    - name: Parametre SonarQube
+      copy: { dest: /etc/sysctl.d/99-sonar.conf, content: "vm.max_map_count=524288\n" }
